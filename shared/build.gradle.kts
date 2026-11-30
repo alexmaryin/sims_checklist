@@ -120,7 +120,7 @@ buildkonfig {
     packageName = "common"
     defaultConfigs {
         buildConfigField(STRING, "WXAPI_KEY", project.getLocalProperty("WXAPI_KEY"))
-        buildConfigField(BOOLEAN, "DEBUG", "false")
+        buildConfigField(BOOLEAN, "DEBUG", "true")
         buildConfigField(STRING, "VER", libs.versions.mainVersion.get())
     }
 }

@@ -4,7 +4,7 @@
 
 Present METAR, TAF, and D-ATIS raw texts as a tabbed card on the Metar screen, with type-aware rendering for D-ATIS and parallel fetch integration.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: Tabbed info card replaces stacked MetarInfo
 

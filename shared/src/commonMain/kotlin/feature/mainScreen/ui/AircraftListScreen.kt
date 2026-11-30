@@ -5,7 +5,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -19,8 +19,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import common.BuildKonfig
+import commonUi.onboarding.OnboardingHint
 import commonUi.onboarding.OnboardingHost
 import commonUi.onboarding.OnboardingScreen
+import commonUi.onboarding.onboardingHint
 import commonUi.utils.SimColors
 import commonUi.utils.largeWithShadow
 import commonUi.utils.loadAircraftJpgPhoto
@@ -96,10 +98,12 @@ private fun AircraftListContent(component: MainEventExecutor) {
             state = listState,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            items(state.value.aircraftList) { item ->
+            itemsIndexed(state.value.aircraftList) { index, item ->
                 Card(
                     elevation = CardDefaults.elevatedCardElevation(12.dp),
-                    modifier = Modifier.clickable { component(MainScreenEvent.SelectAircraft(item.id)) }
+                    modifier = Modifier
+                        .clickable { component(MainScreenEvent.SelectAircraft(item.id)) }
+                        .onboardingHintFirstOnly(index, OnboardingHint.Checklist)
                         .padding(1.dp)
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -155,7 +159,9 @@ private fun AircraftListContent(component: MainEventExecutor) {
                                 style = largeWithShadow()
                             )
                             IconButton(
-                                onClick = { component(MainScreenEvent.SelectFuelCalculator(item.id)) }
+                                onClick = { component(MainScreenEvent.SelectFuelCalculator(item.id)) },
+                                modifier = Modifier
+                                    .onboardingHintFirstOnly(index, OnboardingHint.FuelCalculator)
                             ) {
                                 Icon(
                                     painter = painterResource(Res.drawable.gas_station),
@@ -187,3 +193,8 @@ private fun AircraftListContent(component: MainEventExecutor) {
         }
     }
 }
+
+/** Adds [hint] to this chain only for the first item of a list. */
+@Composable
+private fun Modifier.onboardingHintFirstOnly(index: Int, hint: OnboardingHint): Modifier =
+    if (index == 0) onboardingHint(hint) else this

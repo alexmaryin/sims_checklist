@@ -4,7 +4,7 @@
 
 Fetch Digital ATIS (D-ATIS) for a given ICAO from `https://atis.info/api` and expose it as a typed service for the Metar screen. Handles US-only availability gracefully.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: Fetch D-ATIS from atis.info API
 

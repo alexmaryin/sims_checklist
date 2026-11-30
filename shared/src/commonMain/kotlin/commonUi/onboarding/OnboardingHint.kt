@@ -40,6 +40,18 @@ enum class OnboardingHint(
         text = "All helpful functions are live here",
         placement = OnboardingPlacement.Start,
     ),
+    Checklist(
+        screen = OnboardingScreen.Main,
+        order = 20,
+        text = "Opens checklists for this aircraft",
+        placement = OnboardingPlacement.Bottom,
+    ),
+    FuelCalculator(
+        screen = OnboardingScreen.Main,
+        order = 30,
+        text = "Block fuel calculator for this aircraft",
+        placement = OnboardingPlacement.Start,
+    )
 }
 
 /** Hints belonging to [screen], in presentation order. */
