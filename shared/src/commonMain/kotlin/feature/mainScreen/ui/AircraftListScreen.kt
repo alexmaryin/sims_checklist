@@ -19,6 +19,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import common.BuildKonfig
+import commonUi.onboarding.OnboardingHost
+import commonUi.onboarding.OnboardingScreen
 import commonUi.utils.SimColors
 import commonUi.utils.largeWithShadow
 import commonUi.utils.loadAircraftJpgPhoto
@@ -34,6 +36,16 @@ import sims_checklist.shared.generated.resources.gas_station
 
 @Composable
 fun AircraftListScreen(component: MainEventExecutor) {
+    OnboardingHost(
+        controller = component.onboarding,
+        screen = OnboardingScreen.Main,
+    ) {
+        AircraftListContent(component)
+    }
+}
+
+@Composable
+private fun AircraftListContent(component: MainEventExecutor) {
 
     val state = component.state.subscribeAsState()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -155,12 +167,21 @@ fun AircraftListScreen(component: MainEventExecutor) {
                 }
             }
             if (BuildKonfig.DEBUG) item {
-                Button(
-                    onClick = { component(MainScreenEvent.DropBaseConfirm) },
-                    modifier = Modifier.padding(6.dp),
-                    colors = SimColors.buttonColors()
-                ) {
-                    Text("Drop airports database")
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Button(
+                        onClick = { component(MainScreenEvent.DropBaseConfirm) },
+                        modifier = Modifier.padding(6.dp),
+                        colors = SimColors.buttonColors()
+                    ) {
+                        Text("Drop airports database")
+                    }
+                    Button(
+                        onClick = { component.onboarding.reset() },
+                        modifier = Modifier.padding(6.dp),
+                        colors = SimColors.buttonColors()
+                    ) {
+                        Text("Reset onboarding hints")
+                    }
                 }
             }
         }

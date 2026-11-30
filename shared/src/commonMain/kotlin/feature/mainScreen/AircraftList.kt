@@ -7,6 +7,7 @@ import com.arkivanov.essenty.lifecycle.coroutines.coroutineScope
 import com.arkivanov.essenty.lifecycle.doOnCreate
 import com.arkivanov.essenty.lifecycle.doOnStart
 import com.arkivanov.essenty.lifecycle.doOnStop
+import commonUi.onboarding.OnboardingController
 import feature.mainScreen.database.AircraftBase
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -34,6 +35,8 @@ class AircraftList(
     private val airportService: AirportService by inject()
     private val updateService: AirportUpdateService by inject()
     private val csvConverter: LocalBaseConverter by inject()
+
+    override val onboarding: OnboardingController by inject()
 
     private val scope = componentContext.coroutineScope() + SupervisorJob()
     override val state = MutableValue(MainScreenViewState())

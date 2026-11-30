@@ -4,6 +4,7 @@ import android.app.Application
 import di.apiModule
 import di.dbModule
 import di.roomModule
+import di.settingsModule
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.context.startKoin
 
@@ -15,7 +16,7 @@ class AppAndroid : Application() {
 
         startKoin {
             androidContext(this@AppAndroid)
-            modules(dbModule, apiModule, roomModule)
+            modules(dbModule, apiModule, roomModule, settingsModule)
         }
     }
 

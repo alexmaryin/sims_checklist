@@ -16,6 +16,7 @@ The root is created automatically on first use.
 ```
 <root>/
   airports.db          airports database (desktop)
+  settings.json        local app settings, including shown onboarding hints
   aircraft/            per-aircraft JSON files and custom icons
     catalog.json       manifest of bundled aircraft files
     .deployed-version  app version that last deployed the bundled files
@@ -32,6 +33,28 @@ The root is created automatically on first use.
   (`getDatabasePath("airports.db")`); aircraft files live in `filesDir/aircraft/`.
 - Airport update CSV downloads are written under the root and deleted after a
   successful database conversion.
+
+## App settings
+
+`settings.json` stores small user-level preferences that must survive restarts. It is
+currently used to remember which one-time onboarding hints have already been shown:
+
+```json
+{
+  "shownOnboardingHints": [
+    "MainMenu"
+  ]
+}
+```
+
+- The file is optional. When it is missing, empty, or unreadable, the app uses
+  default settings instead of failing to start.
+- Unknown fields are ignored, so a file written by a newer version can still be read.
+  Unknown fields are not preserved when the app writes the file again.
+- Updates write a complete temporary file and atomically replace `settings.json`, so an
+  interrupted write never leaves a partial settings file.
+- Deleting `settings.json` (or clearing the shown-hint set through the debug reset action)
+  resets onboarding hints; no other app data is affected.
 
 ## Aircraft catalog deployment
 

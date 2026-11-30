@@ -1,8 +1,5 @@
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
@@ -13,11 +10,12 @@ import decompose.Root
 import di.apiModule
 import di.dbModule
 import di.roomModule
+import di.settingsModule
 import org.koin.core.context.startKoin
 
 fun main() {
     startKoin {
-        modules(dbModule, apiModule, roomModule)
+        modules(dbModule, apiModule, roomModule, settingsModule)
     }
     System.setProperty("apple.awt.application.appearance", "system")
 
