@@ -71,7 +71,7 @@ enum class OnboardingHint(
         screen = OnboardingScreen.Checklists,
         order = 30,
         text = "Emergency or Non-Normal checklist",
-        placement = OnboardingPlacement.Bottom,
+        placement = OnboardingPlacement.Top,
     )
 }
 
@@ -80,6 +80,19 @@ fun catalogFor(screen: OnboardingScreen): List<OnboardingHint> =
     OnboardingHint.entries
         .filter { it.screen == screen }
         .sortedBy { it.order }
+
+/**
+ * The next hint of [screen] to present, or `null` when nothing is pending.
+ *
+ * A hint is eligible when it has not been shown and its anchor is currently on screen. The lowest
+ * [OnboardingHint.order] wins when several anchors are available, so hints added earlier in the
+ * catalog appear first without requiring the user to advance through the previous ones.
+ */
+internal fun selectHint(
+    screen: OnboardingScreen,
+    isAvailable: (OnboardingHint) -> Boolean,
+    isShown: (OnboardingHint) -> Boolean,
+): OnboardingHint? = catalogFor(screen).firstOrNull { !isShown(it) && isAvailable(it) }
 
 /** Direction the balloon arrow points to, derived from where the balloon is placed. */
 internal enum class OnboardingArrowSide {

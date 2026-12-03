@@ -9,6 +9,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -16,11 +17,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import commonUi.TopBarWithClearAction
+import commonUi.onboarding.LocalOnboardingRevealState
 import commonUi.onboarding.OnboardingHint
 import commonUi.onboarding.OnboardingHost
 import commonUi.onboarding.OnboardingScreen
 import commonUi.onboarding.onboardingHint
 import commonUi.onboarding.onboardingHintIfOnly
+import commonUi.onboarding.rememberVisibleAnchor
 import commonUi.utils.SimColors
 import commonUi.utils.largeWithShadow
 import commonUi.utils.mySnackbarHost
@@ -37,9 +40,6 @@ fun ChecklistsScreen(component: Checklists) {
     OnboardingHost(
         controller = component.onboarding,
         screen = OnboardingScreen.Checklists,
-        beforeReveal = { hint ->
-
-        }
     ) {
         ChecklistsContent(component)
     }
@@ -76,10 +76,19 @@ fun ChecklistsContent(component: Checklists) {
     ) { paddingValues ->
 
         val lazyState = rememberLazyListState()
-        val firstProcedural = state.value.list.indexOfFirst { it.category == ChecklistCategory.PROCEDURE }
-        val firstNonNormal = state.value.list.indexOfFirst { it.category == ChecklistCategory.NON_NORMAL }
+        val firstProcedural by lazyState.rememberVisibleAnchor(state.value.list) {
+            it.category == ChecklistCategory.PROCEDURE
+        }
+        val firstNonNormal by lazyState.rememberVisibleAnchor(state.value.list) {
+            it.category == ChecklistCategory.NON_NORMAL
+        }
+        val overlayShown = LocalOnboardingRevealState.current?.isVisible == true
 
-        LazyColumn(modifier = Modifier.fillMaxSize().padding(paddingValues), lazyState) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(paddingValues),
+            state = lazyState,
+            userScrollEnabled = !overlayShown,
+        ) {
 
             itemsIndexed(
                 items = state.value.list,

@@ -18,10 +18,10 @@ Constraints from the current codebase:
 **Goals:**
 
 - Adding a hint requires one catalog entry and one anchor modifier.
-- Hints are shown once per install, in a deterministic per-screen order.
+- Hints are shown once per install, as soon as their targets appear on screen; `order` breaks ties when several targets are available.
 - One shared overlay implementation and one shared Reveal setup per screen.
 - Persistence survives restarts and supports resetting progress.
-- Missing targets never cause the tour to get stuck or be marked as shown.
+- Missing targets never mark a hint as shown and never block the rest of the screen.
 - No new dependencies.
 
 **Non-Goals:**
@@ -42,12 +42,12 @@ Rationale:
 
 - Decompose disposes inactive screens, so a root host would require all anchors across screens to remain registered in one `RevealState`.
 - Reveal's popup is fullscreen, so the host does not need to wrap the whole window to render correctly.
-- A per-screen host naturally scopes one screen's hint sequence.
+- A per-screen host naturally scopes one screen's hint set.
 
 Alternatives rejected:
 
 - Root-level host: simpler for a global tour, but requires navigation-aware tour state and keeps every screen's anchors alive.
-- One `Reveal` per anchor (the current pattern): duplicates the overlay and prevents sequencing across elements on the same screen.
+- One `Reveal` per anchor (the current pattern): duplicates the overlay and cannot coordinate which hint is presented when several targets are on screen.
 
 ### 2. Single enum catalog with stable IDs
 
@@ -141,44 +141,56 @@ Rationale:
 
 Alternative rejected: putting onboarding state into every feature's `ViewState` with UI events. That is the strict MVI option, but it adds boilerplate to every feature and duplicates the same state machine. If strict MVI is required later, the controller can be wrapped in a small `OnboardingComponent` without changing storage or the catalog.
 
-### 6. Host state machine
+### 6. Host presentation loop
 
 ```
 screen enters
     |
     v
-pending = hintsFor(screen) - shown, sorted by order
+observe available anchors, overlay visibility, and revealed keys
     |
     v
-wait ~350 ms for layout/enter animation
+revealed anchor no longer available? -- yes --> hide overlay
+    | no
+    v
+next = lowest-order hint for the screen that is not shown
+       and whose target is fully visible and not scrolling
     |
     v
-current = pending.removeFirstOrNull()
+no such hint -> wait for a state change
     |
     v
-tryReveal(current) with retry (about 20 x 100 ms)
-    |                                   |
-    success                             target never registered
-    |                                   |
-    v                                   v
-show overlay                     current = null, stop tour,
-    |                            leave hint unshown
-    +-- Next ---------> mark shown, current = pending.next()
-    +-- Skip ---------> mark current + pending shown, hide
-    +-- click target --> same as Next
-    +-- tap outside ---> mark current + pending shown, hide
+tryReveal(next)
+    |
+    v
+show overlay with a dismiss control
+    |
+    +-- Got it ----------> mark shown, hide
+    +-- click target ----> mark shown, hide
+    +-- tap outside -----> mark shown, hide
+    |
+    v
+loop again
 ```
 
-The pending/current/advance logic is extracted into a small plain state holder so sequencing, skip, completion, and missing-target outcomes can be unit-tested without Compose. `OnboardingHost` owns the holder, the `RevealState`, and the reveal retry loop.
+The selection logic is extracted into `selectHint`, a pure function so ordering, shown-state filtering, and anchor availability can be unit-tested without Compose. `OnboardingHost` owns the `RevealState` and the snapshot-driven loop.
 
 Key points:
 
-- A hint is marked shown only on advance or skip, never on reveal. If the app dies or the user leaves mid-hint, it is shown again later.
-- Skip and outside-tap mark the remaining hints for that screen shown, so the user is not interrupted again on the same screen.
-- If the target is unavailable, the tour stops without marking anything shown. The hint is retried on a later visit.
-- A short retry window handles layout settling and targets that register slightly late. It does not wait indefinitely for off-screen lazy items.
-- Reveal consumes clicks on the highlighted target, so tapping it advances the tour instead of running the target's normal action.
+- A hint is marked shown only on dismissal, never on reveal. If the app dies or the user leaves mid-hint, it is shown again later.
+- Hints are independent: dismissing one does not mark any other hint shown, and a hint never waits for another hint to be completed.
+- Only one hint is presented at a time because the Reveal overlay is fullscreen. `order` decides which pending hint is picked when several anchors are available.
+- No fixed retry window is needed: a hint appears when its visible anchor is laid out, including after scrolling a lazy list to it and stopping.
+- Reveal consumes clicks on the highlighted target, so the first tap dismisses the hint and a second tap runs the target's normal action.
 - Navigating away disposes the host and hides the overlay; the unfinished hint stays unshown.
+
+#### Lazy-list anchors
+
+A lazy list composes items slightly beyond the viewport, so an anchor can exist while its item is invisible or only partially visible. That would place the overlay on an off-screen target. Lazy-list hints therefore use `LazyListState.rememberVisibleAnchor`:
+
+- The anchor modifier is attached only when the target item is fully inside the viewport and the list is not scrolling; otherwise the target is treated as unavailable and the hint stays pending.
+- The screen locks list scrolling while any hint is visible (`userScrollEnabled = false`) so the target cannot slide out from under the balloon.
+- An item that is composed but off-screen, partially visible, or scrolling never triggers a hint.
 
 ### 7. UI composition
 
@@ -204,9 +216,7 @@ IconButton(
 
 - optional title,
 - hint text,
-- `step / total`,
-- `Skip`,
-- `Next` or a completion label on the last hint.
+- a `Got it` control.
 
 Per-hint placement is a catalog property mapped to `RevealOverlayArrangement` and the matching `Arrow` direction. Defaults are bottom placement with a top arrow. This keeps the overlay consistent while allowing the balloon to stay on-screen near top bars, bottom bars, and corners.
 
@@ -220,20 +230,26 @@ The feature component injects the controller. The host is a composable concern; 
 
 ### 9. Reset exposure
 
-A debug-only action (guarded by `BuildKonfig.DEBUG`, next to the existing debug-only database action) calls `controller.reset()`. The reset takes effect on the next visit to a screen, because the host computes its pending list on entry. No user-facing settings screen is added in this change.
+A debug-only action (guarded by `BuildKonfig.DEBUG`, next to the existing debug-only database action) calls `controller.reset()`. The reset takes effect on the next visit to a screen, because settings reads are not observable and the host re-evaluates hints when its screen or anchors are composed again. No user-facing settings screen is added in this change.
 
 ## Risks / Trade-offs
 
 - **Synchronous file write on the UI call path** → The file is tiny and writes happen once per completed hint. If this becomes noticeable, move the write behind an IO dispatcher without changing the controller API.
 - **Unknown settings fields are dropped on rewrite** → Acceptable for one field; document it. A future settings model can retain a raw JSON object if downgrade compatibility matters.
-- **Lazy-list or conditionally composed anchors are not found** → The hint stays unshown and retries on a later visit. Product guidance: prefer always-visible anchors; do not anchor inside a menu that is closed by default.
-- **Duplicate enum keys on two anchors** → Reveal keeps only the last registration. One hint must have exactly one anchor per screen.
-- **Click on the highlighted target is consumed** → This is intended for advancing the tour. If a specific hint must allow the real action, expose a passthrough option in its catalog metadata.
-- **Android back is not intercepted** → Back navigates away and the hint remains unshown. If back should skip the tour, add an explicit back handler later.
+- **Lazy-list or conditionally composed anchors are not found** → The hint stays unshown and is
+  presented as soon as its anchor is laid out, for example after scrolling the list. Anchors inside
+  a closed menu or dialog appear only while that container is open.
+- **Duplicate enum keys on two anchors** → Reveal keeps only the last registration. One hint must
+  have exactly one anchor per screen.
+- **Click on the highlighted target is consumed** → The first tap dismisses the hint and a second
+  tap runs the target's normal action. If a specific hint must allow the action immediately,
+  expose a passthrough option in its catalog metadata.
+- **Android back is not intercepted** → Back navigates away and the hint remains unshown. If back should dismiss the hint, add an explicit back handler later.
 - **Two hosts active during navigation animation** → Only one overlay is visible, but the hidden host may still hold state. Avoid starting nested hosts; one host per screen root.
-- **Reset while a host is active** → The host keeps its pending list until re-entry. This is acceptable for a debug-only action; a reactive controller can be added later.
+- **Reset while a host is active** → The already-composed host does not notice the settings change until the screen is reopened. This is acceptable for a debug-only action; a reactive controller can be added later.
 - **First launch after upgrade** → The migrated tools-menu hint has no persisted entry, so existing users see it once. This is expected and communicated in the migration plan.
-- **Timing constants** → The 350 ms initial delay and retry window may need tuning after visual review on Android and desktop.
+- **Timing** → The next hint is presented only after the previous overlay's hide animation
+  finishes, so balloons do not overlap. The duration comes from the Reveal effect.
 
 ## Migration Plan
 
@@ -242,11 +258,11 @@ A debug-only action (guarded by `BuildKonfig.DEBUG`, next to the existing debug-
 3. Wrap the main screen in `OnboardingHost` and replace the local Reveal in `MainToolsMenu` with `Modifier.onboardingHint(OnboardingHint.MainMenu)`.
 4. Remove the old `commonUi/reveals/Keys.kt` once nothing references it.
 5. Update `docs/storage.md` with `settings.json`.
-6. Verify on Android and desktop: first-run hint, next/skip, restart, leaving mid-hint, and reset.
+6. Verify on Android and desktop: hint appears with its target, dismiss controls, restart, leaving mid-hint, lazy-list target, and reset.
 7. Rollback: remove the host wrappers and catalog; the old app ignores `settings.json` and the old unconditional hint returns. No other app data is affected.
 
 No database migration is required.
 
 ## Open Questions
 
-- The exact overlay delay and maximum retry window should be confirmed during visual review; they do not change the architecture or the specs.
+- None. The next hint waits for the previous overlay's hide animation, which the Reveal effect provides; this does not change the architecture or the specs.

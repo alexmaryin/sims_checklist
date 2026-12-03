@@ -3,106 +3,70 @@ package commonUi.onboarding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import com.svenjacobs.reveal.Reveal
-import com.svenjacobs.reveal.RevealState
 import com.svenjacobs.reveal.rememberRevealState
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.time.Duration.Companion.milliseconds
-
-private const val INITIAL_DELAY_MS = 350L
-private const val REVEAL_RETRY_COUNT = 20
-private const val REVEAL_RETRY_DELAY_MS = 100L
 
 /**
- * Hosts one screen's onboarding hint sequence.
+ * Hosts one screen's onboarding hints.
  *
- * Wrap the root content of a screen once, then mark targets with [onboardingHint]. The host owns a
- * single Reveal state and overlay, presents pending hints in catalog order, and records a hint as
- * shown only when it is advanced or skipped.
+ * Wrap the root content of a screen once, then mark targets with [onboardingHint]. Each hint is
+ * presented on its own as soon as its anchor appears on screen; hints are not chained into a tour
+ * and do not wait for the previous hint to be dismissed. When several pending hints have their
+ * anchors on screen at the same time, [OnboardingHint.order] decides which one is presented first.
  */
 @Composable
 fun OnboardingHost(
     controller: OnboardingController,
     screen: OnboardingScreen,
     modifier: Modifier = Modifier,
-    beforeReveal: suspend (OnboardingHint) -> Unit = {},
     content: @Composable () -> Unit,
 ) {
     val revealState = rememberRevealState()
-    val tour = remember(controller, screen) {
-        OnboardingTourState(
-            progress = controller,
-            hints = catalogFor(screen),
-            order = OnboardingHint::order,
-        )
-    }
     val scope = rememberCoroutineScope()
 
-    var current by remember(tour) { mutableStateOf<OnboardingHint?>(null) }
-    var revealedHint by remember(tour) { mutableStateOf<OnboardingHint?>(null) }
-    val currentBeforeReveal by rememberUpdatedState(beforeReveal)
+    LaunchedEffect(revealState, controller, screen) {
+        snapshotFlow {
+            RevealableSnapshot(
+                availableKeys = revealState.revealableKeys.toSet(),
+                isVisible = revealState.isVisible,
+                revealedKeys = revealState.currentRevealableKeys.toList(),
+            )
+        }.collect { snapshot ->
+            if (snapshot.isVisible && snapshot.revealedKeys.any { it !in snapshot.availableKeys }) {
+                revealState.hide()
+                return@collect
+            }
 
-    LaunchedEffect(tour) {
-        delay(INITIAL_DELAY_MS.milliseconds)
-        current = tour.start()
-    }
+            val next = selectHint(
+                screen = screen,
+                isAvailable = { it in snapshot.availableKeys },
+                isShown = controller::isShown,
+            ) ?: return@collect
 
-    LaunchedEffect(current) {
-        val hint = current ?: return@LaunchedEffect
-        revealedHint = null
-        currentBeforeReveal(hint)
-        val revealed = revealWithRetry(revealState, hint)
-        if (revealed) {
-            revealedHint = hint
-        } else {
-            // The target was never laid out during this visit. Stop the tour without marking the
-            // hint so it is presented again the next time this screen is opened.
-            tour.onTargetUnavailable()
-            revealState.hide()
-            current = null
+            revealState.tryReveal(next)
         }
     }
 
-    fun advance() {
-        val shown = revealedHint ?: return
-        if (shown != current) return
-        revealedHint = null
-        val next = tour.advance()
-        current = next
-        if (next == null) scope.launch { revealState.hide() }
-    }
-
-    fun skip() {
-        if (revealedHint == null) return
-        revealedHint = null
-        tour.skip()
-        current = null
+    fun dismiss(hint: OnboardingHint) {
+        controller.markShown(hint)
         scope.launch { revealState.hide() }
     }
 
     Reveal(
         modifier = modifier,
         revealState = revealState,
-        onRevealableClick = { advance() },
-        onOverlayClick = { skip() },
+        onRevealableClick = { key -> (key as? OnboardingHint)?.let(::dismiss) },
+        onOverlayClick = { key -> (key as? OnboardingHint)?.let(::dismiss) },
         overlayContent = { key ->
-            val hint = revealedHint
-            if (hint != null && key == hint) {
+            val hint = key as? OnboardingHint
+            if (hint != null) {
                 OnboardingBalloon(
                     hint = hint,
-                    step = tour.step,
-                    total = tour.total,
-                    isLast = tour.isLast,
-                    onAdvance = ::advance,
-                    onSkip = ::skip,
+                    onDismiss = { dismiss(hint) },
                 )
             }
         },
@@ -113,13 +77,9 @@ fun OnboardingHost(
     }
 }
 
-private suspend fun revealWithRetry(
-    revealState: RevealState,
-    hint: OnboardingHint,
-): Boolean {
-    repeat(REVEAL_RETRY_COUNT) {
-        if (revealState.tryReveal(hint)) return true
-        delay(REVEAL_RETRY_DELAY_MS.milliseconds)
-    }
-    return false
-}
+/** Snapshot of the Reveal state that can be observed from a snapshot flow. */
+private data class RevealableSnapshot(
+    val availableKeys: Set<Any>,
+    val isVisible: Boolean,
+    val revealedKeys: List<Any>,
+)

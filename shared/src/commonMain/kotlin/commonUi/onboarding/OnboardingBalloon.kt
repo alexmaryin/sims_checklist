@@ -21,7 +21,7 @@ import com.svenjacobs.reveal.shapes.balloon.Balloon
 private const val BALLOON_MAX_WIDTH_DP = 280
 
 /**
- * Shared hint balloon: optional title, text, step indicator, and skip/advance controls.
+ * Shared hint balloon: optional title, text, and a control to dismiss the hint.
  *
  * Must be called from [RevealOverlayScope] so the balloon can be aligned next to the highlighted
  * target.
@@ -29,11 +29,7 @@ private const val BALLOON_MAX_WIDTH_DP = 280
 @Composable
 internal fun RevealOverlayScope.OnboardingBalloon(
     hint: OnboardingHint,
-    step: Int,
-    total: Int,
-    isLast: Boolean,
-    onAdvance: () -> Unit,
-    onSkip: () -> Unit,
+    onDismiss: () -> Unit,
 ) {
     val placement = hint.placement
     val balloonModifier = when (val horizontal = placement.horizontalArrangement()) {
@@ -63,16 +59,8 @@ internal fun RevealOverlayScope.OnboardingBalloon(
                     modifier = Modifier.align(Alignment.End),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        text = "$step / $total",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    TextButton(onClick = onSkip) {
-                        Text("Skip")
-                    }
-                    TextButton(onClick = onAdvance) {
-                        Text(if (isLast) "Done" else "Next")
+                    TextButton(onClick = onDismiss) {
+                        Text("Got it")
                     }
                 }
             }

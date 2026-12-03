@@ -1,12 +1,12 @@
 # Onboarding hints
 
 Onboarding hints are short, one-time callouts that point at a UI element. They are presented
-once per install, in catalog order, and remembered in `settings.json` (see
-[storage.md](storage.md)).
+once per install, as soon as their target appears on screen, and remembered in `settings.json`
+(see [storage.md](storage.md)).
 
 The hint overlay is not implemented per screen. A single `OnboardingHost` owns the Reveal state,
-the overlay, and the sequencing; feature composables only mark their anchor. Adding a hint takes
-three steps.
+the overlay, and the hint selection; feature composables only mark their anchor. Adding a hint
+takes three steps.
 
 ## 1. Add a catalog entry
 
@@ -39,8 +39,9 @@ enum class OnboardingHint(
 
 - The enum constant name is the persisted identifier. Renaming it deliberately makes the hint
   unshown again, which is how a redesigned hint is replayed.
-- `screen` selects which screen's tour presents the hint.
-- `order` positions the hint within that screen; lower values are presented first.
+- `screen` selects which screen's host presents the hint.
+- `order` sorts hints within that screen; the lowest pending hint is presented first when several
+  targets are on screen at the same time.
 - `title` is optional. `placement` defaults to `Bottom` with the balloon below the target.
 - Each hint must have exactly one anchor on its screen, because Reveal keys are unique inside one
   Reveal state.
@@ -61,9 +62,29 @@ IconButton(
 The anchor registers itself with the host and stays a no-op outside an `OnboardingHost`, so the
 composable can be previewed or reused without onboarding wiring.
 
-Prefer anchors that are always composed and visible. A target that only exists after opening a
-menu or while a lazy list item is on screen is not found: the hint stays unshown and is retried on
-a later visit, but it will not interrupt the user during the current one.
+Prefer anchors that are part of the screen hierarchy rather than inside a closed menu or dialog.
+The hint is presented only when the anchor is actually visible: an anchor inside a lazy list that is
+composed off-screen or only partially visible does not trigger a hint.
+
+For list items, gate the anchor on the item being fully visible and the list being idle, and lock
+the list while the hint is shown:
+
+```kotlin
+val listState = rememberLazyListState()
+val firstProcedure by listState.rememberVisibleAnchor(items) { it.category == Category.PROCEDURE }
+val overlayShown = LocalOnboardingRevealState.current?.isVisible == true
+
+LazyColumn(state = listState, userScrollEnabled = !overlayShown) {
+    itemsIndexed(items) { index, item ->
+        Card(
+            modifier = Modifier.onboardingHintIfOnly(OnboardingHint.Procedure) { index == firstProcedure }
+        ) { /* ... */ }
+    }
+}
+```
+
+`rememberVisibleAnchor` returns the item index only while that item is completely inside the
+viewport and the list is not scrolling; otherwise it returns `-1`, so no anchor is registered.
 
 ## 3. Wrap the screen (once per screen)
 
@@ -90,13 +111,18 @@ val onboarding: OnboardingController
 
 ## Behavior
 
-- Pending hints are `catalogFor(screen) - shown`, sorted by `order`.
-- `Next` (or tapping the highlighted target) marks the current hint shown and moves on.
-- `Skip`, or tapping outside the target, marks the current and all remaining hints on that screen
-  as shown.
-- The last hint shows `Done` instead of `Next`.
-- Leaving the screen or killing the app during a hint leaves it unshown; it is presented again on
-  the next visit.
-- A target that never becomes available stops the tour for that visit without marking the hint.
+- Each pending hint is presented on its own when its target appears on screen. Hints are not
+  chained into a tour, so the user does not have to complete one hint before another can appear.
+- When several pending targets are on screen, the lowest `order` is presented first. Only one
+  hint balloon is shown at a time; dismissing it presents the next available pending hint.
+- `Got it`, tapping the highlighted target, or tapping outside the balloon marks the hint as shown
+  and closes it. The highlighted element's normal action does not run from that tap.
+- A hint whose target is not fully visible is simply not presented; it remains pending and appears
+  when the target is fully visible and, for a list, no longer scrolling. Items composed by a lazy
+  list outside the viewport do not trigger a hint.
+- While a hint is presented on a list item, the list does not scroll, so the highlighted item stays
+  in place.
+- Leaving the screen or killing the app during a hint leaves it unshown; it is presented again
+  when its target appears on a later visit.
 - Reset shown hints with the debug-only `Reset onboarding hints` action on the main screen. The
   reset takes effect the next time a screen is opened.

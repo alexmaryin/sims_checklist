@@ -19,6 +19,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import common.BuildKonfig
+import commonUi.onboarding.LocalOnboardingRevealState
 import commonUi.onboarding.OnboardingHint
 import commonUi.onboarding.OnboardingHost
 import commonUi.onboarding.OnboardingScreen
@@ -51,6 +52,7 @@ private fun AircraftListContent(component: MainEventExecutor) {
 
     val state = component.state.subscribeAsState()
     val snackbarHostState = remember { SnackbarHostState() }
+    val overlayShown = LocalOnboardingRevealState.current?.isVisible == true
 
     state.value.snack?.let {
         LaunchedEffect(key1 = state.value.snack) {
@@ -95,6 +97,7 @@ private fun AircraftListContent(component: MainEventExecutor) {
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
             state = listState,
+            userScrollEnabled = !overlayShown,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             itemsIndexed(state.value.aircraftList) { index, item ->
