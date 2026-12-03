@@ -2,6 +2,7 @@ package feature.checklists
 
 import com.arkivanov.decompose.value.MutableValue
 import com.arkivanov.decompose.value.update
+import commonUi.onboarding.OnboardingController
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import repository.AircraftRepository
@@ -13,6 +14,7 @@ class Checklists(
 ) : KoinComponent {
 
     private val repository: AircraftRepository by inject()
+    val onboarding: OnboardingController by inject()
 
     val state = MutableValue(ChecklistsViewState(
         caption = repository.getById(aircraftId).name,

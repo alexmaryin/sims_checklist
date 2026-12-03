@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.svenjacobs.reveal.Reveal
@@ -32,6 +33,7 @@ fun OnboardingHost(
     controller: OnboardingController,
     screen: OnboardingScreen,
     modifier: Modifier = Modifier,
+    beforeReveal: suspend (OnboardingHint) -> Unit = {},
     content: @Composable () -> Unit,
 ) {
     val revealState = rememberRevealState()
@@ -46,6 +48,7 @@ fun OnboardingHost(
 
     var current by remember(tour) { mutableStateOf<OnboardingHint?>(null) }
     var revealedHint by remember(tour) { mutableStateOf<OnboardingHint?>(null) }
+    val currentBeforeReveal by rememberUpdatedState(beforeReveal)
 
     LaunchedEffect(tour) {
         delay(INITIAL_DELAY_MS.milliseconds)
@@ -55,6 +58,7 @@ fun OnboardingHost(
     LaunchedEffect(current) {
         val hint = current ?: return@LaunchedEffect
         revealedHint = null
+        currentBeforeReveal(hint)
         val revealed = revealWithRetry(revealState, hint)
         if (revealed) {
             revealedHint = hint

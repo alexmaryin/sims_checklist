@@ -8,6 +8,7 @@ import com.svenjacobs.reveal.shapes.balloon.Arrow
 /** Screens that can own an onboarding hint sequence. */
 enum class OnboardingScreen {
     Main,
+    Checklists,
 }
 
 /** Where the hint balloon is placed relative to its highlighted target. */
@@ -34,13 +35,14 @@ enum class OnboardingHint(
     val title: String? = null,
     val placement: OnboardingPlacement = OnboardingPlacement.Bottom,
 ) {
+    // hints for Main screen
     MainMenu(
         screen = OnboardingScreen.Main,
         order = 10,
         text = "All helpful functions are live here",
         placement = OnboardingPlacement.Start,
     ),
-    Checklist(
+    Aircraft(
         screen = OnboardingScreen.Main,
         order = 20,
         text = "Opens checklists for this aircraft",
@@ -51,6 +53,25 @@ enum class OnboardingHint(
         order = 30,
         text = "Block fuel calculator for this aircraft",
         placement = OnboardingPlacement.Start,
+    ),
+    // hints for checklists screen
+    ResetChecklist(
+        screen = OnboardingScreen.Checklists,
+        order = 10,
+        text = "Reset all checklists state",
+        placement = OnboardingPlacement.Start,
+    ),
+    ProceduralChecklist(
+        screen = OnboardingScreen.Checklists,
+        order = 20,
+        text = "Read-and-do checklist for procedure training",
+        placement = OnboardingPlacement.Bottom,
+    ),
+    EmergencyChecklist(
+        screen = OnboardingScreen.Checklists,
+        order = 30,
+        text = "Emergency or Non-Normal checklist",
+        placement = OnboardingPlacement.Bottom,
     )
 }
 

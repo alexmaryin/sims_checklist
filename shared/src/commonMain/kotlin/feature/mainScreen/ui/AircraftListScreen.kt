@@ -22,7 +22,7 @@ import common.BuildKonfig
 import commonUi.onboarding.OnboardingHint
 import commonUi.onboarding.OnboardingHost
 import commonUi.onboarding.OnboardingScreen
-import commonUi.onboarding.onboardingHint
+import commonUi.onboarding.onboardingHintIfOnly
 import commonUi.utils.SimColors
 import commonUi.utils.largeWithShadow
 import commonUi.utils.loadAircraftJpgPhoto
@@ -91,7 +91,6 @@ private fun AircraftListContent(component: MainEventExecutor) {
         contentWindowInsets = WindowInsets.safeDrawing
     ) { padding ->
 
-
         val listState = rememberLazyListState()
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
@@ -103,7 +102,7 @@ private fun AircraftListContent(component: MainEventExecutor) {
                     elevation = CardDefaults.elevatedCardElevation(12.dp),
                     modifier = Modifier
                         .clickable { component(MainScreenEvent.SelectAircraft(item.id)) }
-                        .onboardingHintFirstOnly(index, OnboardingHint.Checklist)
+                        .onboardingHintIfOnly(OnboardingHint.Aircraft) { index == 0 }
                         .padding(1.dp)
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -161,7 +160,7 @@ private fun AircraftListContent(component: MainEventExecutor) {
                             IconButton(
                                 onClick = { component(MainScreenEvent.SelectFuelCalculator(item.id)) },
                                 modifier = Modifier
-                                    .onboardingHintFirstOnly(index, OnboardingHint.FuelCalculator)
+                                    .onboardingHintIfOnly(OnboardingHint.FuelCalculator) { index == 0 }
                             ) {
                                 Icon(
                                     painter = painterResource(Res.drawable.gas_station),
@@ -193,8 +192,3 @@ private fun AircraftListContent(component: MainEventExecutor) {
         }
     }
 }
-
-/** Adds [hint] to this chain only for the first item of a list. */
-@Composable
-private fun Modifier.onboardingHintFirstOnly(index: Int, hint: OnboardingHint): Modifier =
-    if (index == 0) onboardingHint(hint) else this

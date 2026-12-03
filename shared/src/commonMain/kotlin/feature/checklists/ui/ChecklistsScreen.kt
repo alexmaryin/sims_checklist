@@ -3,7 +3,7 @@ package feature.checklists.ui
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -15,20 +15,38 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
+import commonUi.TopBarWithClearAction
+import commonUi.onboarding.OnboardingHint
+import commonUi.onboarding.OnboardingHost
+import commonUi.onboarding.OnboardingScreen
+import commonUi.onboarding.onboardingHint
+import commonUi.onboarding.onboardingHintIfOnly
+import commonUi.utils.SimColors
+import commonUi.utils.largeWithShadow
+import commonUi.utils.mySnackbarHost
 import feature.checklistDetails.model.ChecklistCategory
 import feature.checklists.Checklists
 import feature.checklists.ChecklistsUiEvent
 import feature.checklists.ChecklistsViewState
-import commonUi.TopBarWithClearAction
-import commonUi.utils.SimColors
-import commonUi.utils.largeWithShadow
-import commonUi.utils.mySnackbarHost
 import org.jetbrains.compose.resources.painterResource
 import sims_checklist.shared.generated.resources.Res
 import sims_checklist.shared.generated.resources.done
 
 @Composable
 fun ChecklistsScreen(component: Checklists) {
+    OnboardingHost(
+        controller = component.onboarding,
+        screen = OnboardingScreen.Checklists,
+        beforeReveal = { hint ->
+
+        }
+    ) {
+        ChecklistsContent(component)
+    }
+}
+
+@Composable
+fun ChecklistsContent(component: Checklists) {
 
     val state: State<ChecklistsViewState> = component.state.subscribeAsState()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -49,6 +67,7 @@ fun ChecklistsScreen(component: Checklists) {
         topBar = {
             TopBarWithClearAction(
                 caption = state.value.caption,
+                modifier = Modifier.onboardingHint(OnboardingHint.ResetChecklist),
                 onBack = { component.onEvent(ChecklistsUiEvent.Back) },
                 onClear = { component.onEvent(ChecklistsUiEvent.ConfirmClear) }
             )
@@ -57,15 +76,21 @@ fun ChecklistsScreen(component: Checklists) {
     ) { paddingValues ->
 
         val lazyState = rememberLazyListState()
+        val firstProcedural = state.value.list.indexOfFirst { it.category == ChecklistCategory.PROCEDURE }
+        val firstNonNormal = state.value.list.indexOfFirst { it.category == ChecklistCategory.NON_NORMAL }
+
         LazyColumn(modifier = Modifier.fillMaxSize().padding(paddingValues), lazyState) {
 
-            items(
+            itemsIndexed(
                 items = state.value.list,
-                key = { checklist -> checklist.id }
-            ) { checklist ->
+                key = { _, checklist -> checklist.id }
+            ) { index, checklist ->
                 val (containerColor, contentColor) = SimColors.checklistCardColors(checklist.category, checklist.isCompleted)
                 Card(
-                    modifier = Modifier.padding(vertical = 1.dp),
+                    modifier = Modifier
+                        .onboardingHintIfOnly(OnboardingHint.ProceduralChecklist) { index == firstProcedural }
+                        .onboardingHintIfOnly(OnboardingHint.EmergencyChecklist) { index == firstNonNormal }
+                        .padding(vertical = 1.dp),
                     elevation = CardDefaults.elevatedCardElevation(12.dp),
                     colors = CardDefaults.cardColors(containerColor = containerColor)
                 ) {
